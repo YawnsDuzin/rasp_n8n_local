@@ -1,0 +1,108 @@
+{
+  "name": "02 - Weather API Example",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather",
+        "options": {
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "q",
+                "value": "Seoul"
+              },
+              {
+                "name": "appid",
+                "value": "YOUR_API_KEY"
+              },
+              {
+                "name": "units",
+                "value": "metric"
+              },
+              {
+                "name": "lang",
+                "value": "kr"
+              }
+            ]
+          }
+        }
+      },
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "city",
+              "value": "={{ $json.name }}"
+            },
+            {
+              "name": "temperature",
+              "value": "={{ $json.main.temp }}"
+            },
+            {
+              "name": "description",
+              "value": "={{ $json.weather[0].description }}"
+            },
+            {
+              "name": "humidity",
+              "value": "={{ $json.main.humidity }}"
+            }
+          ]
+        }
+      },
+      "name": "Set",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        650,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Set",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "tags": ["basic", "api", "weather"]
+}

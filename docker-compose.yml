@@ -1,0 +1,132 @@
+version: '3.8'
+
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    environment:
+      # 기본 인증 설정
+      - N8N_BASIC_AUTH_ACTIVE=${N8N_BASIC_AUTH_ACTIVE:-true}
+      - N8N_BASIC_AUTH_USER=${N8N_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD}
+
+      # 호스트 설정
+      - N8N_HOST=${N8N_HOST:-0.0.0.0}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
+      - WEBHOOK_URL=${WEBHOOK_URL}
+
+      # 타임존 설정
+      - GENERIC_TIMEZONE=${TIMEZONE:-Asia/Seoul}
+      - TZ=${TIMEZONE:-Asia/Seoul}
+
+      # 노드 환경
+      - NODE_ENV=production
+
+      # 실행 모드
+      - EXECUTIONS_MODE=regular
+
+      # 로그 설정
+      - N8N_LOG_LEVEL=${N8N_LOG_LEVEL:-info}
+      - N8N_LOG_OUTPUT=${N8N_LOG_OUTPUT:-console}
+
+      # 데이터베이스 설정 (기본: SQLite)
+      # PostgreSQL 사용 시 아래 주석 해제
+      # - DB_TYPE=postgresdb
+      # - DB_POSTGRESDB_HOST=postgres
+      # - DB_POSTGRESDB_PORT=5432
+      # - DB_POSTGRESDB_DATABASE=${POSTGRES_DB:-n8n}
+      # - DB_POSTGRESDB_USER=${POSTGRES_USER:-n8n}
+      # - DB_POSTGRESDB_PASSWORD=${POSTGRES_PASSWORD}
+
+      # 보안 설정
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+
+      # 워크플로우 설정
+      - EXECUTIONS_DATA_SAVE_ON_ERROR=${EXECUTIONS_DATA_SAVE_ON_ERROR:-all}
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=${EXECUTIONS_DATA_SAVE_ON_SUCCESS:-all}
+      - EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=${EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS:-true}
+
+    volumes:
+      - ./n8n-data:/home/node/.n8n
+      - ./scripts:/scripts:ro  # 스크립트 폴더 마운트
+      - /home/pi:/host-home:ro  # 호스트 홈 디렉토리 (읽기 전용)
+
+    # 라즈베리파이 3 이하 모델용 메모리 제한
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 512M
+    #     reservations:
+    #       memory: 256M
+
+    # 네트워크 설정
+    networks:
+      - n8n-network
+
+    # 의존성 (PostgreSQL 사용 시)
+    # depends_on:
+    #   - postgres
+
+  # PostgreSQL (선택사항)
+  # 대용량 워크플로우나 많은 실행 기록이 필요한 경우 사용
+  # postgres:
+  #   image: postgres:14-alpine
+  #   container_name: n8n-postgres
+  #   restart: unless-stopped
+  #   environment:
+  #     - POSTGRES_DB=${POSTGRES_DB:-n8n}
+  #     - POSTGRES_USER=${POSTGRES_USER:-n8n}
+  #     - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+  #   volumes:
+  #     - postgres-data:/var/lib/postgresql/data
+  #   networks:
+  #     - n8n-network
+  #   # 라즈베리파이 3 이하 모델용 메모리 제한
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         memory: 256M
+
+  # Mosquitto MQTT Broker (선택사항)
+  # IoT 디바이스 통신에 필요한 경우 사용
+  # mosquitto:
+  #   image: eclipse-mosquitto:latest
+  #   container_name: n8n-mosquitto
+  #   restart: unless-stopped
+  #   ports:
+  #     - "1883:1883"
+  #     - "9001:9001"
+  #   volumes:
+  #     - ./mosquitto/config:/mosquitto/config
+  #     - ./mosquitto/data:/mosquitto/data
+  #     - ./mosquitto/log:/mosquitto/log
+  #   networks:
+  #     - n8n-network
+
+  # Redis (선택사항)
+  # 큐 모드나 캐싱이 필요한 경우 사용
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: n8n-redis
+  #   restart: unless-stopped
+  #   command: redis-server --appendonly yes
+  #   volumes:
+  #     - redis-data:/data
+  #   networks:
+  #     - n8n-network
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         memory: 128M
+
+networks:
+  n8n-network:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  redis-data:

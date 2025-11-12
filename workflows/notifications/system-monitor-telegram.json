@@ -1,0 +1,171 @@
+{
+  "name": "System Monitor with Telegram Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/10 * * * *"
+            }
+          ]
+        }
+      },
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "/home/pi/n8n-scripts/system_monitor.py"
+      },
+      "name": "Get System Stats",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const output = $json.stdout;\nconst stats = JSON.parse(output);\n\nreturn [{\n  json: stats\n}];"
+      },
+      "name": "Parse JSON",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        650,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [],
+          "number": [
+            {
+              "value1": "={{ $json.cpu.percent }}",
+              "operation": "larger",
+              "value2": 80
+            },
+            {
+              "value1": "={{ $json.memory.percent }}",
+              "operation": "larger",
+              "value2": 85
+            },
+            {
+              "value1": "={{ $json.temperature }}",
+              "operation": "larger",
+              "value2": 75
+            }
+          ]
+        },
+        "combineOperation": "any"
+      },
+      "name": "Check Threshold",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        850,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const { cpu, memory, disk, temperature } = $json;\n\nlet warnings = [];\n\nif (cpu.percent > 80) {\n  warnings.push(`⚠️ CPU usage high: ${cpu.percent}%`);\n}\nif (memory.percent > 85) {\n  warnings.push(`⚠️ Memory usage high: ${memory.percent}%`);\n}\nif (disk.percent > 90) {\n  warnings.push(`⚠️ Disk usage high: ${disk.percent}%`);\n}\nif (temperature > 75) {\n  warnings.push(`🔥 Temperature high: ${temperature}°C`);\n}\n\nconst message = `\n🚨 Raspberry Pi Alert\n\n${warnings.join('\\n')}\n\n📊 Current Status:\nCPU: ${cpu.percent}%\nMemory: ${memory.percent}% (${memory.used_gb}GB / ${memory.total_gb}GB)\nDisk: ${disk.percent}% (${disk.used_gb}GB / ${disk.total_gb}GB)\nTemperature: ${temperature}°C\n`;\n\nreturn [{\n  json: {\n    message: message.trim()\n  }\n}];"
+      },
+      "name": "Format Alert Message",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_CHAT_ID",
+        "text": "={{ $json.message }}"
+      },
+      "name": "Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1250,
+        200
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "1",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get System Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get System Stats": {
+      "main": [
+        [
+          {
+            "node": "Parse JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse JSON": {
+      "main": [
+        [
+          {
+            "node": "Check Threshold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Threshold": {
+      "main": [
+        [
+          {
+            "node": "Format Alert Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Alert Message": {
+      "main": [
+        [
+          {
+            "node": "Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "tags": ["monitoring", "telegram", "alert", "system"]
+}
